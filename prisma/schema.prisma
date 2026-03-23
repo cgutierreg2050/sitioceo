@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum BrandType {
+  personal
+  company
+}
+
+enum GenerationType {
+  content_idea
+  linkedin_personal
+  linkedin_company
+  seo_post
+  seo_article
+  landing_copy
+}
+
+enum GenerationStatus {
+  success
+  blocked
+  error
+}
+
+enum SearchIntent {
+  informational
+  commercial
+  transactional
+}
+
+enum TargetWebsite {
+  trilayer
+  kggdev
+}
+
+model Brand {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  type            BrandType
+  description     String?
+  toneOfVoice     String?
+  targetAudience  String?
+  linkedinStyle   String?
+  contextNotes    String?
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  promptTemplates PromptTemplate[]
+  generations     Generation[]
+  apiUsageLogs    ApiUsageLog[]
+
+  @@map("brands")
+}
+
+model PromptTemplate {
+  id                 String         @id @default(cuid())
+  brandId            String?
+  type               GenerationType
+  name               String
+  systemPrompt       String
+  userPromptTemplate String
+  isActive           Boolean        @default(true)
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  brand              Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  generations        Generation[]
+
+  @@map("prompt_templates")
+}
+
+model Generation {
+  id               String           @id @default(cuid())
+  brandId          String
+  type             GenerationType
+  topic            String
+  keywordsPrimary  String?
+  keywordsSecondary String?
+  searchIntent     SearchIntent?
+  targetWebsite    TargetWebsite?
+  targetUrl        String?
+  inputContext     String?
+  outputText       String?
+  model            String?
+  promptTemplateId String?
+  status           GenerationStatus @default(success)
+  estimatedCostUsd Float?
+  actualCostUsd    Float?
+  createdAt        DateTime         @default(now())
+  brand            Brand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  promptTemplate   PromptTemplate?  @relation(fields: [promptTemplateId], references: [id], onDelete: SetNull)
+  apiUsageLogs     ApiUsageLog[]
+
+  @@map("generations")
+}
+
+model ApiUsageLog {
+  id               String      @id @default(cuid())
+  generationId     String?
+  brandId          String?
+  provider         String
+  model            String
+  requestType      GenerationType
+  inputTokens      Int?
+  outputTokens     Int?
+  estimatedCostUsd Float?
+  actualCostUsd    Float?
+  wasBlocked       Boolean     @default(false)
+  blockReason      String?
+  createdAt        DateTime    @default(now())
+  generation       Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  brand            Brand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
+  @@map("api_usage_logs")
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
